@@ -20,6 +20,7 @@ async function handleFormComplete(answers) {
     is_solvent: isSolvent,
     answers: answers,
     username: route.query.username || null,
+    source: route.query.source || null,
   };
 
   console.log(payload);
@@ -56,7 +57,10 @@ onMounted(async () => {
       currentStep.value = result.already_played ? STEPS[3] : STEPS[0];
     } catch (error) {
       console.error("Ошибка проверки повторного прохождения:", error);
+      currentStep.value = STEPS[0];
     }
+  } else {
+    currentStep.value = STEPS[0];
   }
 });
 </script>
@@ -78,7 +82,7 @@ onMounted(async () => {
     </div>
 
     <div class="relative z-10 w-full flex flex-col items-center justify-center min-h-screen">
-      <Transition v-if="currentStep = STEPS[0]" name="step-fade" mode="out-in">
+      <Transition name="step-fade" mode="out-in">
         <vRouletteStep
           v-if="currentStep === 'roulette'"
           key="roulette"

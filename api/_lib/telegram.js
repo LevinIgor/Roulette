@@ -7,6 +7,14 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY || "",
 );
 
+// Джерело ліда, якщо в посиланні з ManyChat немає параметра source
+const DEFAULT_SOURCE = "Шорти";
+
+function normalizeSource(source) {
+  const value = typeof source === "string" ? source.trim().slice(0, 50) : "";
+  return value || DEFAULT_SOURCE;
+}
+
 export async function processTelegramCallback(chatId, messageId, callbackQueryId, data) {
   const parts = data.split(":");
   const prefix = parts[0];
@@ -17,7 +25,7 @@ export async function processTelegramCallback(chatId, messageId, callbackQueryId
   }
 }
 
-export async function sendTelegramNotification(userId, isSolvent, answers, username) {
+export async function sendTelegramNotification(userId, isSolvent, answers, username, source) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
   const historyChatId = process.env.TELEGRAM_HISTORY_CHAT_ID;
@@ -79,7 +87,7 @@ export async function sendTelegramNotification(userId, isSolvent, answers, usern
       {
         user: instaUrl,
         status: "Підбираємо час",
-        source: "Шорти",
+        source: normalizeSource(source),
       },
     ]);
 
