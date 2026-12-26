@@ -4,44 +4,84 @@ import vRouletteStep from "@/components/steps/vRouletteStep.vue";
 import vPrizeStep from "@/components/steps/vPrizeStep.vue";
 import vFormStep from "@/components/steps/vFormStep2.vue";
 import vEndStep from "@/components/steps/vEndStep.vue";
+import vConfetti from "@/components/vConfetti.vue";
 import { useRoute } from "vue-router";
 
 import { checkSolvency } from "@/composable/useFormQualification.js";
 
 const STEPS = ["roulette", "prize", "form", "end"];
+const SUBMIT_TIMEOUT = 20000;
+const CONFETTI_DURATION = 4000;
+
 const currentStep = ref("");
+const endVariant = ref("target");
+const isSubmitting = ref(false);
+const submitError = ref("");
+const showConfetti = ref(false);
 const route = useRoute();
+const isLocalhost = window.location.hostname === "localhost";
+
+const scrollToTop = () => window.scrollTo(0, 0);
+
+function handleWin() {
+  showConfetti.value = true;
+  setTimeout(() => (showConfetti.value = false), CONFETTI_DURATION);
+}
 
 async function handleFormComplete(answers) {
+  if (isSubmitting.value) return;
+
   const isSolvent = checkSolvency(answers);
+  endVariant.value = isSolvent ? "target" : "other";
+  submitError.value = "";
 
-  const payload = {
-    user_id: route.query.user_id || null,
-    is_solvent: isSolvent,
-    answers: answers,
-    username: route.query.username || null,
-    source: route.query.source || null,
-  };
+  // Локально немає /api, тому просто показуємо фінальний екран
+  if (isLocalhost) {
+    currentStep.value = STEPS[3];
+    return;
+  }
 
-  console.log(payload);
+  if (!route.query.user_id) {
+    submitError.value =
+      "Не вдалося визначити ваш профіль. Відкрийте, будь ласка, посилання з Директу ще раз.";
+    return;
+  }
 
-  currentStep.value = STEPS[3];
+  isSubmitting.value = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SUBMIT_TIMEOUT);
 
   try {
-    fetch("/api/submit-quiz", {
+    const response = await fetch("/api/submit-quiz", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        user_id: route.query.user_id,
+        is_solvent: isSolvent,
+        answers: answers,
+        username: route.query.username || null,
+        source: route.query.source || null,
+      }),
+      signal: controller.signal,
     });
+
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    currentStep.value = STEPS[3];
   } catch (error) {
     console.error("Помилка відправки:", error);
+    submitError.value = "Не вдалося надіслати анкету. Перевірте інтернет і спробуйте ще раз.";
+    // Після успіху не розблоковуємо кнопку, щоб анкета не пішла двічі
+    isSubmitting.value = false;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
 onMounted(async () => {
-  if (window.location.hostname === "localhost") {
+  if (isLocalhost) {
     currentStep.value = STEPS[0];
     return;
   }
@@ -54,6 +94,7 @@ onMounted(async () => {
       const response = await fetch(`/api/check-user?user_id=${userId}`);
       const result = await response.json();
 
+      if (result.already_played) endVariant.value = "played";
       currentStep.value = result.already_played ? STEPS[3] : STEPS[0];
     } catch (error) {
       console.error("Ошибка проверки повторного прохождения:", error);
@@ -67,7 +108,7 @@ onMounted(async () => {
 
 <template>
   <div
-    class="flex flex-col items-center p-5 text-center select-none relative w-full min-h-screen justify-center bg-zinc-950 overflow-hidden"
+    class="flex flex-col text-center select-none relative w-full min-h-dvh bg-zinc-950 overflow-x-clip"
   >
     <div class="absolute inset-0 pointer-events-none overflow-hidden z-0 bg-zinc-950">
       <div
@@ -81,11 +122,14 @@ onMounted(async () => {
       ></div>
     </div>
 
-    <div class="relative z-10 w-full flex flex-col items-center justify-center min-h-screen">
-      <Transition name="step-fade" mode="out-in">
+    <vConfetti v-if="showConfetti" />
+
+    <div class="relative z-10 w-full flex-1 flex flex-col items-center justify-center p-5">
+      <Transition name="step-fade" mode="out-in" @before-enter="scrollToTop">
         <vRouletteStep
           v-if="currentStep === 'roulette'"
           key="roulette"
+          @on-win="handleWin"
           @on-complete="currentStep = STEPS[1]"
         />
         <vPrizeStep
@@ -96,9 +140,11 @@ onMounted(async () => {
         <vFormStep
           v-else-if="currentStep === 'form'"
           key="form"
+          :is-submitting="isSubmitting"
+          :submit-error="submitError"
           @on-complete="handleFormComplete"
         />
-        <vEndStep v-else-if="currentStep === 'end'" key="end" />
+        <vEndStep v-else-if="currentStep === 'end'" key="end" :variant="endVariant" />
       </Transition>
     </div>
   </div>

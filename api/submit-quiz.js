@@ -15,19 +15,36 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Запускаємо ManyChat та оновлений Telegram (передаємо user_name 4-м параметром)
-    const [mcResult, tgResult] = await Promise.all([
-      triggerManyChatFlow(user_id, is_solvent),
-      sendTelegramNotification(user_id, is_solvent, answers, username, source),
-    ]);
+    // Спочатку зберігаємо анкету. Якщо не вдалося — ManyChat не запускаємо,
+    // щоб повторна спроба не надіслала людині повідомлення двічі
+    const saved = await sendTelegramNotification(user_id, is_solvent, answers, username, source);
+
+    if (!saved) {
+      return res.status(502).json({ error: "Lead was not saved" });
+    }
+
+    const manychat = await startManyChatFlow(user_id, is_solvent);
 
     return res.status(200).json({
       success: true,
       message: "Data processed successfully",
-      details: { manychat: !!mcResult, telegram: !!tgResult },
+      details: { manychat, saved },
     });
   } catch (error) {
     console.error("API Error:", error);
     return res.status(500).json({ error: "Internal Server Error", message: error.message });
   }
+}
+
+// Анкета вже збережена, тому помилка ManyChat не повинна змушувати людину надсилати її ще раз
+async function startManyChatFlow(userId, isSolvent) {
+  try {
+    const result = await triggerManyChatFlow(userId, isSolvent);
+    if (result?.status === "success") return true;
+    console.error("ManyChat flow error:", result);
+  } catch (error) {
+    console.error("ManyChat flow error:", error);
+  }
+
+  return false;
 }

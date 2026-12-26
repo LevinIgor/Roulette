@@ -1,7 +1,7 @@
 export function checkSolvency(formData) {
   if (
     formData.worry.includes("Мала вага - хочу набрати") ||
-    formData.worry.includes("Нічого не трубує - просто цікавлюсь")
+    formData.worry.includes("Нічого не турбує - просто цікавлюсь")
   ) {
     return false;
   }

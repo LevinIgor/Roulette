@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from "vue";
 
-const emits = defineEmits(["on-complete"]);
+const emits = defineEmits(["on-win", "on-complete"]);
 
 const isWheelVisible = ref(false);
 const isSpinning = ref(false);
@@ -51,6 +51,7 @@ const executeSpin = () => {
   setTimeout(async () => {
     isSpinning.value = false;
     showWinnerEffects.value = true;
+    emits("on-win");
 
     await new Promise((resolve) => setTimeout(resolve, 1800));
     emits("on-complete");
@@ -60,15 +61,15 @@ const executeSpin = () => {
 
 <template>
   <div
-    class="flex flex-col items-center p-5 text-center select-none relative w-full max-w-md mx-auto min-h-screen justify-center"
+    class="flex flex-col items-center text-center select-none relative w-full max-w-md mx-auto justify-center"
   >
     <div class="transition-all duration-500" :class="{ 'scale-95 opacity-30': isSpinning }">
       <h1
-        class="text-4xl font-black text-zinc-50 mb-2 tracking-tight bg-gradient-to-b from-zinc-50 to-zinc-400 bg-clip-text text-transparent"
+        class="text-3xl sm:text-4xl font-black text-zinc-50 mb-2 tracking-tight bg-gradient-to-b from-zinc-50 to-zinc-400 bg-clip-text text-transparent"
       >
-        Випробуй удачу!
+        Випробуйте удачу!
       </h1>
-      <p class="text-zinc-400 text-sm mb-8">Крути колесо та вигравай цінний подарунок</p>
+      <p class="text-zinc-400 text-base text-balance mb-8">Крутіть колесо та вигравайте цінний подарунок</p>
     </div>
 
     <Transition name="wheel-bounce" mode="out-in">
@@ -84,28 +85,25 @@ const executeSpin = () => {
         ]"
         class="relative w-full max-w-85 bg-zinc-900 border p-4 rounded-3xl shadow-2xl transition-all duration-700 ease-out z-10 mb-8"
       >
-        <div v-if="showWinnerEffects" class="absolute inset-0 pointer-events-none z-30">
-          <span class="absolute top-0 left-0 text-4xl animate-pop-1">🎉</span>
-          <span class="absolute top-0 right-0 text-4xl animate-pop-2">✨</span>
-          <span class="absolute bottom-0 left-0 text-4xl animate-pop-3">🔥</span>
-          <span class="absolute bottom-0 right-0 text-4xl animate-pop-4">🌟</span>
-        </div>
-
         <div
           :class="
             showWinnerEffects ? 'text-emerald-400 scale-130' : 'text-emerald-500 animate-pulse'
           "
-          class="absolute -left-2 top-1/2 -translate-y-1/2 text-2xl transition-all duration-300 z-20 font-black"
+          class="absolute -left-2.5 top-1/2 -translate-y-1/2 transition-all duration-300 z-20"
         >
-          ▶
+          <svg viewBox="0 0 24 24" class="w-7 h-7 fill-current" aria-hidden="true">
+            <path d="M6 4.6v14.8a1.2 1.2 0 0 0 1.84 1l11.6-7.4a1.2 1.2 0 0 0 0-2L7.84 3.6A1.2 1.2 0 0 0 6 4.6z" />
+          </svg>
         </div>
         <div
           :class="
             showWinnerEffects ? 'text-emerald-400 scale-130' : 'text-emerald-500 animate-pulse'
           "
-          class="absolute -right-2 top-1/2 -translate-y-1/2 text-2xl transition-all duration-300 z-20 font-black"
+          class="absolute -right-2.5 top-1/2 -translate-y-1/2 transition-all duration-300 z-20"
         >
-          ◀
+          <svg viewBox="0 0 24 24" class="w-7 h-7 fill-current rotate-180" aria-hidden="true">
+            <path d="M6 4.6v14.8a1.2 1.2 0 0 0 1.84 1l11.6-7.4a1.2 1.2 0 0 0 0-2L7.84 3.6A1.2 1.2 0 0 0 6 4.6z" />
+          </svg>
         </div>
 
         <div
@@ -165,7 +163,7 @@ const executeSpin = () => {
           class="absolute inset-0 bg-gradient-to-tr from-emerald-500/5 via-transparent to-zinc-500/5 animate-pulse"
         ></div>
         <div
-          class="relative flex items-center justify-center w-24 h-24 rounded-full bg-zinc-950 border border-zinc-850 shadow-inner group-hover/card:border-emerald-500/30 transition-colors duration-500"
+          class="relative flex items-center justify-center w-24 h-24 rounded-full bg-zinc-950 border border-zinc-800 shadow-inner group-hover/card:border-emerald-500/30 transition-colors duration-500"
         >
           <span class="text-5xl animate-bounce select-none">🎁</span>
           <div
@@ -173,8 +171,8 @@ const executeSpin = () => {
           ></div>
         </div>
         <span
-          class="text-[10px] font-bold text-zinc-500 tracking-widest uppercase mt-5 animate-pulse"
-          >Подарунок чекає на тебе</span
+          class="text-xs font-bold text-zinc-400 tracking-widest uppercase mt-5 animate-pulse"
+          >Подарунок чекає на вас</span
         >
       </div>
     </Transition>
@@ -182,7 +180,12 @@ const executeSpin = () => {
     <button
       @click="startSequence"
       :disabled="isSpinning || showWinnerEffects"
-      class="w-full max-w-85 py-4 text-base font-black rounded-xl transition-all duration-300 active:scale-[0.97] disabled:bg-zinc-900 disabled:text-zinc-700 disabled:border-zinc-800 border border-transparent disabled:cursor-not-allowed bg-emerald-500 text-zinc-950 hover:bg-emerald-400 shadow-xl shadow-emerald-500/10 uppercase tracking-widest relative overflow-hidden group z-10"
+      :class="
+        isSpinning
+          ? 'bg-zinc-900 text-zinc-400 border-zinc-800'
+          : 'bg-emerald-500 text-zinc-950 border-transparent hover:bg-emerald-400'
+      "
+      class="w-full max-w-85 py-4 text-base font-black rounded-xl transition-all duration-300 active:scale-[0.97] border disabled:cursor-not-allowed shadow-xl shadow-emerald-500/10 uppercase tracking-widest relative overflow-hidden group z-10"
     >
       <span
         class="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:navigate-shine"
@@ -244,71 +247,5 @@ const executeSpin = () => {
 }
 .group-hover\:animate-shine:hover {
   animation: shine 0.8s ease-out;
-}
-
-@keyframes popLT {
-  0% {
-    transform: translate(0, 0) scale(0);
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-140px, -150px) scale(1.5) rotate(-30deg);
-    opacity: 0;
-  }
-}
-@keyframes popRT {
-  0% {
-    transform: translate(0, 0) scale(0);
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(140px, -150px) scale(1.5) rotate(30deg);
-    opacity: 0;
-  }
-}
-@keyframes popLB {
-  0% {
-    transform: translate(0, 0) scale(0);
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-140px, 150px) scale(1.5) rotate(-20deg);
-    opacity: 0;
-  }
-}
-@keyframes popRB {
-  0% {
-    transform: translate(0, 0) scale(0);
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(140px, 150px) scale(1.5) rotate(20deg);
-    opacity: 0;
-  }
-}
-
-.animate-pop-1 {
-  animation: popLT 0.8s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
-}
-.animate-pop-2 {
-  animation: popRT 0.8s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
-}
-.animate-pop-3 {
-  animation: popLB 0.8s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
-}
-.animate-pop-4 {
-  animation: popRB 0.8s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
 }
 </style>

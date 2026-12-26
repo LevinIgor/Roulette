@@ -25,6 +25,7 @@ export async function processTelegramCallback(chatId, messageId, callbackQueryId
   }
 }
 
+// Повертає true, якщо анкета збереглася хоча б в одному місці (Telegram або Supabase)
 export async function sendTelegramNotification(userId, isSolvent, answers, username, source) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -32,7 +33,7 @@ export async function sendTelegramNotification(userId, isSolvent, answers, usern
 
   if (!token || !chatId || !historyChatId) {
     console.error("Telegram credentials missing");
-    return null;
+    return false;
   }
 
   let message = `🚀 <b>Нова анкета</b>\n\n`;
@@ -48,22 +49,16 @@ export async function sendTelegramNotification(userId, isSolvent, answers, usern
     });
   }
 
-  try {
-    await fetch(`${TG_API_BASE}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: historyChatId,
-        text: message,
-        parse_mode: "html",
-        disable_web_page_preview: true,
-      }),
-    });
-  } catch (e) {
-    console.error("History group transfer error:", e);
-  }
+  const savedToHistory = await sendMessageHelper({
+    chat_id: historyChatId,
+    text: message,
+    parse_mode: "html",
+    disable_web_page_preview: true,
+  });
 
-  if (!isSolvent) return;
+  if (!isSolvent) return savedToHistory;
+
+  let savedToDb = false;
 
   const instaUrl = username
     ? `https://instagram.com/${username}`
@@ -92,6 +87,7 @@ export async function sendTelegramNotification(userId, isSolvent, answers, usern
     ]);
 
     if (consultInsertError) throw consultInsertError;
+    savedToDb = true;
   } catch (dbError) {
     console.error("Supabase automatic logging error:", dbError);
   }
@@ -107,17 +103,32 @@ export async function sendTelegramNotification(userId, isSolvent, answers, usern
     ],
   };
 
-  return fetch(`${TG_API_BASE}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text: message,
-      parse_mode: "html",
-      disable_web_page_preview: true,
-      reply_markup: replyMarkup,
-    }),
+  const savedToChat = await sendMessageHelper({
+    chat_id: chatId,
+    text: message,
+    parse_mode: "html",
+    disable_web_page_preview: true,
+    reply_markup: replyMarkup,
   });
+
+  return savedToHistory || savedToDb || savedToChat;
+}
+
+async function sendMessageHelper(body) {
+  try {
+    const response = await fetch(`${TG_API_BASE}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    if (response.ok) return true;
+    console.error("Telegram sendMessage error:", await response.text());
+  } catch (e) {
+    console.error("Telegram sendMessage error:", e);
+  }
+
+  return false;
 }
 
 async function deleteMessageHelper(chatId, messageId) {
